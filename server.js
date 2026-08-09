@@ -10,10 +10,12 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// اتصال به داتابیس ابری Supabase
+// اتصال به داتابیس ابری Supabase با تنظیمات اجباری SSL
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }
+    ssl: {
+        rejectUnauthorized: false
+    }
 });
 
 // ساخت جدول‌ها و افزودن افراد پیش‌فرض
@@ -40,7 +42,7 @@ async function initDB() {
         }
         console.log("داتابیس ابری با موفقیت متصل و آماده شد.");
     } catch (err) {
-        console.error("خطا در راه‌اندازی داتابیس:", err);
+        console.error("خطا در راه‌اندازی داتابیس:", err.message);
     }
 }
 initDB();
