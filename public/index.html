@@ -1,29 +1,301 @@
-document.getElementById('expense-form').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const item = document.getElementById('item-name').value.trim();
-    const cost = parseFloat(document.getElementById('item-cost').value);
-    const buyer = document.getElementById('buyer-select').value;
-    const consumers = Array.from(document.querySelectorAll('.consumer-cb:checked')).map(cb => cb.value);
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سامانه آنلاین دنگ و حسابرسی</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --border-color: #e2e8f0;
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
 
-    if (consumers.length === 0) return alert("لطفاً حداقل یک مصرف‌کننده انتخاب کنید.");
+        * { box-sizing: border-box; font-family: Tahoma, sans-serif; margin: 0; padding: 0; }
+        body { background-color: var(--bg-color); color: var(--text-color); padding: 20px; direction: rtl; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 24px; }
+        .grid-layout { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        @media (max-width: 1024px) { .grid-layout { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 20px; border: 1px solid var(--border-color); margin-bottom: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .card-title { font-weight: bold; margin-bottom: 16px; border-bottom: 2px solid var(--border-color); padding-bottom: 8px; display: flex; justify-content: space-between; }
+        .form-group { margin-bottom: 14px; }
+        label { display: block; font-size: 0.9rem; margin-bottom: 6px; font-weight: 600; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; outline: none; }
+        .checkbox-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 180px; overflow-y: auto; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; background: #fafafa; }
+        .checkbox-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer; }
+        .btn { background: var(--primary); color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
+        .btn-danger { background: var(--danger); padding: 4px 8px; font-size: 0.8rem; width: auto; }
+        .summary-list { list-style: none; }
+        .summary-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--border-color); font-weight: 600; }
+        .balance-positive { color: var(--success); background: #ecfdf5; padding: 4px 8px; border-radius: 4px; }
+        .balance-negative { color: var(--danger); background: #fef2f2; padding: 4px 8px; border-radius: 4px; }
+        .balance-zero { color: #64748b; background: #f1f5f9; padding: 4px 8px; border-radius: 4px; }
+        .table-container { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center; background: white; }
+        th, td { padding: 10px; border: 1px solid var(--border-color); white-space: nowrap; }
+        th { background-color: #f1f5f9; }
+        .select-all-btn { font-size: 0.75rem; color: var(--primary); cursor: pointer; text-decoration: underline; }
+    </style>
+</head>
+<body>
 
-    try {
-        const res = await fetch('/api/transactions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ item, cost, buyer, consumers })
+<div class="container">
+    <h1>سامانه آنلاین محاسبه دنگ و تسویه‌حساب گروهی</h1>
+
+    <div class="grid-layout">
+        <div>
+            <div class="card">
+                <div class="card-title">ثبت هزینه جدید</div>
+                <form id="expense-form">
+                    <div class="form-group">
+                        <label>عنوان جنس / خدمت:</label>
+                        <input type="text" id="item-name" placeholder="مثلاً: کالینان، گیم‌نت" required>
+                    </div>
+                    <div class="form-group">
+                        <label>مبلغ:</label>
+                        <input type="number" id="item-cost" step="0.1" min="0" placeholder="مثلاً: 150" required>
+                    </div>
+                    <div class="form-group">
+                        <label>خریدار:</label>
+                        <select id="buyer-select" required></select>
+                    </div>
+                    <div class="form-group">
+                        <div style="display: flex; justify-content: space-between;">
+                            <label>مصرف‌کنندگان:</label>
+                            <span class="select-all-btn" onclick="toggleSelectAll()">انتخاب همه / هیچ‌کدام</span>
+                        </div>
+                        <div class="checkbox-group" id="consumers-group"></div>
+                    </div>
+                    <button type="submit" class="btn">ثبت هزینه آنلاین</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-title">افزودن فرد جدید</div>
+                <div style="display: flex; gap: 8px;">
+                    <input type="text" id="new-person-name" placeholder="نام فرد">
+                    <button type="button" class="btn" style="width: 100px;" onclick="addPerson()">افزودن</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">تراز نهایی حساب‌ها</div>
+                <ul class="summary-list" id="summary-list"></ul>
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <div class="card-title">جدول ریز تراکنش‌ها (همگام با داتابیس)</div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr id="table-header"></tr></thead>
+                        <tbody id="table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let people = [];
+    let transactions = [];
+
+    async function loadData() {
+        try {
+            const [resP, resT] = await Promise.all([
+                fetch('/api/people'),
+                fetch('/api/transactions')
+            ]);
+            
+            if (resP.ok && resT.ok) {
+                people = await resP.json();
+                transactions = await resT.json();
+                
+                renderFormInputs();
+                renderTable();
+                renderSummary();
+            }
+        } catch (err) {
+            console.error("خطا در دریافت اطلاعات از سرور:", err);
+        }
+    }
+
+    function renderFormInputs() {
+        const buyerSelect = document.getElementById('buyer-select');
+        const consumersGroup = document.getElementById('consumers-group');
+
+        const currentBuyer = buyerSelect.value;
+        const currentChecked = Array.from(document.querySelectorAll('.consumer-cb:checked')).map(cb => cb.value);
+
+        buyerSelect.innerHTML = people.map(p => `<option value="${p}">${p}</option>`).join('');
+        if (currentBuyer && people.includes(currentBuyer)) {
+            buyerSelect.value = currentBuyer;
+        }
+
+        consumersGroup.innerHTML = people.map(p => {
+            const isChecked = currentChecked.includes(p) ? 'checked' : '';
+            return `<label class="checkbox-item"><input type="checkbox" class="consumer-cb" value="${p}" ${isChecked}> ${p}</label>`;
+        }).join('');
+    }
+
+    function toggleSelectAll() {
+        const cbs = document.querySelectorAll('.consumer-cb');
+        const allChecked = Array.from(cbs).every(cb => cb.checked);
+        cbs.forEach(cb => cb.checked = !allChecked);
+    }
+
+    async function addPerson() {
+        const input = document.getElementById('new-person-name');
+        const name = input.value.trim();
+        if (name) {
+            try {
+                const res = await fetch('/api/people', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                if (res.ok) {
+                    input.value = '';
+                    await loadData();
+                } else {
+                    alert("خطا در افزودن فرد جدید");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+    }
+
+    document.getElementById('expense-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const item = document.getElementById('item-name').value.trim();
+        const cost = parseFloat(document.getElementById('item-cost').value);
+        const buyer = document.getElementById('buyer-select').value;
+        const consumers = Array.from(document.querySelectorAll('.consumer-cb:checked')).map(cb => cb.value);
+
+        if (consumers.length === 0) return alert("لطفاً حداقل یک مصرف‌کننده انتخاب کنید.");
+
+        try {
+            const res = await fetch('/api/transactions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ item, cost, buyer, consumers })
+            });
+
+            if (res.ok) {
+                document.getElementById('item-name').value = '';
+                document.getElementById('item-cost').value = '';
+                document.querySelectorAll('.consumer-cb').forEach(cb => cb.checked = false);
+                await loadData();
+            } else {
+                alert("خطا در ثبت تراکنش روی سرور!");
+            }
+        } catch (err) {
+            console.error(err);
+            alert("خطا در ارتباط با سرور");
+        }
+    });
+
+    async function deleteTransaction(id) {
+        if (confirm("آیا از حذف این تراکنش مطمئن هستید؟")) {
+            try {
+                const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    await loadData();
+                } else {
+                    alert("خطا در حذف تراکنش");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+    }
+
+    function getConsumersList(rawConsumers) {
+        if (Array.isArray(rawConsumers)) return rawConsumers;
+        try {
+            return JSON.parse(rawConsumers);
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function renderTable() {
+        const header = document.getElementById('table-header');
+        const body = document.getElementById('table-body');
+
+        header.innerHTML = `<th>#</th><th>عنوان</th><th>مبلغ</th><th>خریدار</th>` +
+            people.map(p => `<th>${p}</th>`).join('') + `<th>عملیات</th>`;
+
+        if (transactions.length === 0) {
+            body.innerHTML = `<tr><td colspan="${people.length + 5}">تراکنشی ثبت نشده است.</td></tr>`;
+            return;
+        }
+
+        body.innerHTML = transactions.map((t, idx) => {
+            const consumersList = getConsumersList(t.consumers);
+            const perPerson = consumersList.length > 0 ? t.cost / consumersList.length : 0;
+
+            let row = `<td>${idx + 1}</td><td><strong>${t.item}</strong></td><td>${t.cost}</td><td><strong style="color:var(--primary);">${t.buyer}</strong></td>`;
+
+            people.forEach(p => {
+                let share = 0;
+                if (p === t.buyer) share += t.cost;
+                if (consumersList.includes(p)) share -= perPerson;
+
+                let style = "color:#94a3b8;";
+                let val = "0";
+                if (share > 0) { style = "color:var(--success); font-weight:bold;"; val = `+${share.toFixed(1)}`; }
+                else if (share < 0) { style = "color:var(--danger); font-weight:bold;"; val = `${share.toFixed(1)}`; }
+
+                row += `<td style="${style}">${val}</td>`;
+            });
+
+            row += `<td><button class="btn btn-danger" onclick="deleteTransaction(${t.id})">حذف</button></td>`;
+            return `<tr>${row}</tr>`;
+        }).join('');
+    }
+
+    function renderSummary() {
+        const list = document.getElementById('summary-list');
+        const balances = {};
+        people.forEach(p => balances[p] = 0);
+
+        transactions.forEach(t => {
+            const consumersList = getConsumersList(t.consumers);
+            const perPerson = consumersList.length > 0 ? t.cost / consumersList.length : 0;
+            people.forEach(p => {
+                if (p === t.buyer) balances[p] += t.cost;
+                if (consumersList.includes(p)) balances[p] -= perPerson;
+            });
         });
 
-        if (res.ok) {
-            document.getElementById('item-name').value = '';
-            document.getElementById('item-cost').value = '';
-            document.querySelectorAll('.consumer-cb').forEach(cb => cb.checked = false);
-            await loadData(); // بارگذاری مجدد فوری داده‌ها
-        } else {
-            alert("خطا در ثبت تراکنش روی سرور!");
-        }
-    } catch (err) {
-        console.error(err);
-        alert("خطا در ارتباط با سرور");
+        list.innerHTML = people.map(p => {
+            const bal = balances[p];
+            let badgeClass = "balance-zero";
+            let text = "بی‌حساب (۰)";
+
+            if (bal > 0.01) { badgeClass = "balance-positive"; text = `طلبکار: ${bal.toFixed(1)} +`; }
+            else if (bal < -0.01) { badgeClass = "balance-negative"; text = `بدهکار: ${Math.abs(bal).toFixed(1)} -`; }
+
+            return `<li class="summary-item"><span>${p}</span><span class="${badgeClass}">${text}</span></li>`;
+        }).join('');
     }
-});
+
+    // بارگذاری اولیه‌ داده‌ها
+    loadData();
+
+    // همگام‌سازی خودکار هر ۵ ثانیه یک‌بار
+    setInterval(() => {
+        loadData();
+    }, 5000);
+</script>
+</body>
+</html>
